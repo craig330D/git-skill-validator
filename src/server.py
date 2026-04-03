@@ -13,7 +13,7 @@ from .threat_intel.sync import run_sync, _load_active_rules, SyncResult
 from .threat_intel.digest import load_digest, get_expiring_rules
 from .threat_intel.impact_assessor import ImpactAssessor
 from .threat_intel.normaliser import normalise
-from .threat_intel.collector import Collector
+from .threat_intel.collector import ThreatCollector
 
 log = logging.getLogger(__name__)
 
@@ -278,8 +278,8 @@ def impact_check(req: ImpactCheckRequest) -> ImpactCheckResponse:
     config = load_config()
 
     try:
-        collector = Collector()
-        raw = collector.run(config)
+        collector = ThreatCollector(config)
+        raw = collector.collect()
         normalised = normalise(raw)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to collect threats: {e}")

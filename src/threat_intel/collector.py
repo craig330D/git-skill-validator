@@ -15,8 +15,12 @@ from . import RawThreat
 from .config import get_state_path, load_config
 from .sources import ThreatSource
 from .sources.exploit_db import ExploitDBSource
+from .sources.github_advisory import GitHubAdvisorySource
+from .sources.npm_advisory import NpmAdvisorySource
 from .sources.nvd import NVDSource
 from .sources.openssf import OpenSSFSource
+from .sources.osv import OSVSource
+from .sources.pypi_malware import PyPIMalwareSource
 from .sources.rss_feeds import RSSFeedSource
 from .sources.snyk import SnykSource
 
@@ -77,9 +81,28 @@ class ThreatCollector:
         sources: list[ThreatSource] = []
         secrets = self._config.get("secrets", {})
         ti_config = self._config.get("threat_intel", {})
+        sources_config = ti_config.get("sources", {})
         enabled = ti_config.get("enabled_sources", [
+            "osv", "github_advisory", "pypi_malware", "npm_advisory",
             "nvd", "snyk", "exploit_db", "openssf_scorecard", "rss_feeds",
         ])
+
+        if "osv" in enabled:
+            ecosystems = sources_config.get("osv", {}).get("ecosystems", ["PyPI", "npm", "Go", "crates.io"])
+            sources.append(OSVSource(ecosystems=ecosystems))
+
+        if "github_advisory" in enabled:
+            pat = secrets.get("github_pat", "")
+            ecosystems = sources_config.get("github_advisory", {}).get("ecosystems", ["pip", "npm"])
+            severity = sources_config.get("github_advisory", {}).get("severity_filter", ["critical", "high", "medium"])
+            sources.append(GitHubAdvisorySource(github_pat=pat, ecosystems=ecosystems, severity_filter=severity))
+
+        if "pypi_malware" in enabled:
+            sources.append(PyPIMalwareSource())
+
+        if "npm_advisory" in enabled:
+            pat = secrets.get("github_pat", "")
+            sources.append(NpmAdvisorySource(github_pat=pat))
 
         if "nvd" in enabled:
             sources.append(NVDSource(api_key=secrets.get("nvd_api_key", "")))

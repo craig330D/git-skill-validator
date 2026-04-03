@@ -7,10 +7,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .config import load_config, get_state_path
-from .collector import Collector
+from .collector import ThreatCollector
 from .normaliser import normalise
-from .rule_generator import RuleGenerator
-from .rule_reviewer import RuleReviewer
+from .rule_generator import generate_rules
+from .rule_reviewer import review_rule, _get_api_key
 from .impact_assessor import ImpactAssessor
 from .digest import generate_digest, get_expiring_rules
 from . import NormalisedThreat, ImpactRecord
@@ -174,8 +174,8 @@ def run_sync(config: dict | None = None) -> SyncResult:
     # ---- Step 1: Collect ----
     log.info("Step 1/9: Collecting threats from enabled sources")
     try:
-        collector = Collector()
-        raw_threats = collector.run(config)
+        collector = ThreatCollector(config)
+        raw_threats = collector.collect()
         result.threats_collected = len(raw_threats)
         log.info("Collected %d raw threats", len(raw_threats))
     except Exception as e:
@@ -200,8 +200,8 @@ def run_sync(config: dict | None = None) -> SyncResult:
     log.info("Step 3/9: Generating candidate rules")
     candidate_rules: list[dict] = []
     try:
-        generator = RuleGenerator()
-        candidate_rules = generator.generate(normalised, config)
+        max_per_day = config.get("rule_generation", {}).get("max_new_rules_per_day", 50)
+        candidate_rules = generate_rules(normalised, max_per_day=max_per_day)
         result.rules_generated = len(candidate_rules)
         log.info("Generated %d candidate rules", len(candidate_rules))
     except Exception as e:
@@ -212,21 +212,18 @@ def run_sync(config: dict | None = None) -> SyncResult:
     # ---- Step 4: LLM review ----
     log.info("Step 4/9: Reviewing candidate rules")
     reviewed_rules: list[dict] = []
-    existing_rules = _load_active_rules(rules_dir)
     try:
-        reviewer = RuleReviewer()
-        for rule in candidate_rules:
-            # Find the matching threat for context
-            threat_id = rule.get("threat_id", "")
-            matching_threat = next(
-                (t for t in normalised if t.threat_id == threat_id), None
-            )
-            review = reviewer.review(rule, matching_threat, existing_rules)
-            result.rules_reviewed += 1
-
-            if review.get("approved", False):
-                rule["review"] = review
-                reviewed_rules.append(rule)
+        api_key = _get_api_key()
+        if not api_key:
+            log.warning("No Anthropic API key — skipping LLM review, activating all rules")
+            reviewed_rules = candidate_rules
+            result.rules_reviewed = len(candidate_rules)
+        else:
+            for rule in candidate_rules:
+                activated_rule, review = review_rule(rule, api_key)
+                result.rules_reviewed += 1
+                if activated_rule is not None:
+                    reviewed_rules.append(activated_rule)
 
         log.info(
             "Review complete: %d/%d approved",
