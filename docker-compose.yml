@@ -1,0 +1,18 @@
+# Shares Qdrant instance with git-skill-indexer
+# Only needed if running standalone (indexer already provides Qdrant)
+version: "3.8"
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: git-skill-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+    mem_limit: 2g
+
+volumes:
+  qdrant_data:
+    driver: local

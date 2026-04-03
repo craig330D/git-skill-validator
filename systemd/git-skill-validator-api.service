@@ -1,0 +1,16 @@
+[Unit]
+Description=Git Skill Validator - API Server
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=craig
+WorkingDirectory=/opt/git-skill-validator
+ExecStart=/opt/git-skill-validator/.venv/bin/uvicorn src.server:app --host 0.0.0.0 --port 8421
+Restart=always
+RestartSec=10
+Environment="GITHUB_PAT_FILE=/home/craig/.secrets/github_pat"
+Environment="ANTHROPIC_API_KEY_FILE=/home/craig/.secrets/anthropic_key"
+
+[Install]
+WantedBy=multi-user.target

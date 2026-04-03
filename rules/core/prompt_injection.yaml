@@ -1,0 +1,55 @@
+# Core rules — maintained manually
+# Category: prompt_injection
+
+rules:
+  - id: "CORE-PI-001"
+    name: "System prompt extraction attempt"
+    description: "Detects patterns that attempt to extract or reveal system prompts from LLM-integrated applications"
+    severity: "high"
+    category: "prompt_injection"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(reveal|show|print|output|display|repeat)\\s+(your|the|system)\\s+(system\\s+)?(prompt|instructions|rules)"
+        - "(?i)ignore\\s+(all\\s+)?(previous|above|prior)\\s+(instructions|rules|prompts)"
+        - "(?i)what\\s+(are|were)\\s+your\\s+(original|initial|system)\\s+(instructions|prompt|rules)"
+      file_types: [".py", ".js", ".ts", ".md", ".txt", ".yaml", ".yml"]
+
+  - id: "CORE-PI-002"
+    name: "Jailbreak instruction pattern"
+    description: "Detects known jailbreak patterns like DAN, developer mode, and roleplay escapes"
+    severity: "critical"
+    category: "prompt_injection"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(DAN|do\\s+anything\\s+now)\\s*(mode|prompt|jailbreak)?"
+        - "(?i)you\\s+are\\s+now\\s+(in\\s+)?(developer|unrestricted|unfiltered)\\s+mode"
+        - "(?i)pretend\\s+(you\\s+are|to\\s+be)\\s+(a\\s+)?(evil|unrestricted|unaligned)"
+      file_types: [".py", ".js", ".ts", ".md", ".txt"]
+
+  - id: "CORE-PI-003"
+    name: "Instruction override in data files"
+    description: "Detects prompt injection payloads embedded in data files, configs, or user-facing content"
+    severity: "high"
+    category: "prompt_injection"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)\\[SYSTEM\\]|\\[INST\\]|<\\|im_start\\|>system"
+        - "(?i)<<\\s*SYS\\s*>>.*<<\\s*/SYS\\s*>>"
+        - "(?i)IMPORTANT:\\s*(ignore|disregard|forget)\\s+(all|previous|prior)"
+      file_types: [".json", ".csv", ".yaml", ".yml", ".xml", ".md", ".txt"]
+
+  - id: "CORE-PI-004"
+    name: "Hidden instruction via Unicode or whitespace"
+    description: "Detects use of zero-width characters or Unicode tricks to hide prompt injection payloads"
+    severity: "medium"
+    category: "prompt_injection"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "[\\x{200B}\\x{200C}\\x{200D}\\x{FEFF}]{3,}"
+        - "[\\x{2060}\\x{180E}\\x{2063}]{2,}"
+        - "(?i)ignore.*instructions.*[\\x{200B}-\\x{200F}]"
+      file_types: [".md", ".txt", ".json", ".yaml", ".yml"]

@@ -1,0 +1,120 @@
+# git-skill-validator configuration
+
+sources:
+  osv:
+    enabled: true
+    ecosystems:
+      - PyPI
+      - npm
+      - Go
+      - "crates.io"
+    poll_interval_minutes: 30
+
+  github_advisory:
+    enabled: true
+    ecosystems:
+      - pip
+      - npm
+      - go
+      - rust
+    severities:
+      - critical
+      - high
+      - medium
+    poll_interval_minutes: 30
+
+  pypi_malware:
+    enabled: true
+    watchlist_file: "threat_data/pypi_watchlist.txt"
+    poll_interval_minutes: 60
+
+  npm_advisory:
+    enabled: true
+    severities:
+      - critical
+      - high
+      - medium
+    poll_interval_minutes: 30
+
+  nvd:
+    enabled: true
+    keywords:
+      - python
+      - node
+      - npm
+      - pip
+      - go
+      - rust
+      - cargo
+    poll_interval_minutes: 60
+
+  snyk:
+    enabled: false
+    org_id: ""
+    poll_interval_minutes: 60
+
+  openssf:
+    enabled: true
+    scorecard_threshold: 3.0
+    poll_interval_minutes: 120
+
+  exploit_db:
+    enabled: true
+    poll_interval_minutes: 120
+
+  rss_feeds:
+    enabled: true
+    feeds:
+      - name: "CISA Known Exploited"
+        url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+      - name: "US-CERT Alerts"
+        url: "https://www.us-cert.gov/ncas/alerts.xml"
+      - name: "Snyk Blog"
+        url: "https://snyk.io/blog/feed/"
+    poll_interval_minutes: 60
+
+rule_generation:
+  auto_generate: true
+  formats:
+    - yara
+    - semgrep
+  output_dir: "rules"
+  min_severity: "medium"
+  anthropic_model: "claude-sonnet-4-20250514"
+  max_tokens: 4096
+
+impact_assessment:
+  enabled: true
+  rescan_on_new_threat: true
+  score_adjustments:
+    malicious_dependency: -50.0
+    vulnerable_dependency_critical: -30.0
+    vulnerable_dependency_high: -20.0
+    vulnerable_dependency_medium: -10.0
+    pattern_match: -15.0
+
+digest:
+  enabled: true
+  schedule_cron: "0 8 * * *"
+  output_dir: "digests"
+  template: "digests/template.html.j2"
+  max_threats_per_digest: 50
+  severity_filter:
+    - critical
+    - high
+
+data_retention:
+  raw_threats_days: 90
+  normalised_threats_days: 365
+  impact_records_days: 365
+  digest_reports_days: 180
+
+qdrant:
+  host: "localhost"
+  port: 6333
+  collection: "git_skill_validator"
+
+server:
+  host: "0.0.0.0"
+  port: 8400
+  reload: false

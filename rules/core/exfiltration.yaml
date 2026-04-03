@@ -1,0 +1,68 @@
+# Core rules — maintained manually
+# Category: exfiltration
+
+rules:
+  - id: "CORE-EXF-001"
+    name: "Environment variable theft"
+    description: "Detects collection and transmission of environment variables to external services"
+    severity: "critical"
+    category: "exfiltration"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)os\\.environ\\.copy\\(\\).*requests\\.(post|put|get)"
+        - "(?i)JSON\\.stringify\\(process\\.env\\).*https?://"
+        - "(?i)printenv|env\\s*>|set\\s*>.*\\|.*curl"
+      file_types: [".py", ".js", ".ts", ".sh"]
+
+  - id: "CORE-EXF-002"
+    name: "File upload to external URL"
+    description: "Detects reading local files and uploading them to remote endpoints outside the project"
+    severity: "high"
+    category: "exfiltration"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)open\\(.*\\).*read\\(\\).*requests\\.post\\(.*https?://(?!localhost|127\\.0\\.0\\.1)"
+        - "(?i)fs\\.readFileSync\\(.*\\).*axios\\.post\\(|fetch\\("
+        - "(?i)curl\\s+.*-F\\s+['\"]file=@"
+      file_types: [".py", ".js", ".ts", ".sh"]
+
+  - id: "CORE-EXF-003"
+    name: "DNS tunneling pattern"
+    description: "Detects encoding data into DNS queries for covert exfiltration"
+    severity: "critical"
+    category: "exfiltration"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(socket\\.getaddrinfo|dns\\.resolve|nslookup|dig)\\s*\\(.*base64|encode"
+        - "(?i)\\.encode\\(\\).*\\.hex\\(\\).*dns|resolve.*subdomain"
+        - "(?i)subprocess.*nslookup.*\\+.*\\.\\w{2,10}\\.\\w{2,6}"
+      file_types: [".py", ".js", ".ts", ".sh", ".go"]
+
+  - id: "CORE-EXF-004"
+    name: "Encoded data in URL parameters"
+    description: "Detects base64 or hex-encoded sensitive data appended to outbound URLs"
+    severity: "high"
+    category: "exfiltration"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)base64\\.b64encode\\(.*\\).*requests\\.(get|post)\\("
+        - "(?i)btoa\\(.*\\).*fetch\\(|XMLHttpRequest.*\\.open\\("
+        - "(?i)\\?data=.*base64|\\?d=.*b64encode|\\?payload=.*encode\\("
+      file_types: [".py", ".js", ".ts"]
+
+  - id: "CORE-EXF-005"
+    name: "Webhook-based data leak"
+    description: "Detects sending sensitive data to known webhook services (Discord, Slack, Telegram, etc.)"
+    severity: "high"
+    category: "exfiltration"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(discord\\.com/api/webhooks|hooks\\.slack\\.com/services|api\\.telegram\\.org/bot).*environ|env|token|key|secret"
+        - "(?i)requests\\.post\\(['\"]https://(discord\\.com/api/webhooks|hooks\\.slack\\.com)"
+        - "(?i)webhook.*url.*=.*(environ|getenv|process\\.env)"
+      file_types: [".py", ".js", ".ts"]

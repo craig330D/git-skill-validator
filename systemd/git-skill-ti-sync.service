@@ -1,0 +1,17 @@
+[Unit]
+Description=Git Skill Validator - Threat Intelligence Sync
+After=network.target docker.service
+Before=git-skill-indexer.service
+
+[Service]
+Type=oneshot
+User=craig
+WorkingDirectory=/opt/git-skill-validator
+ExecStart=/opt/git-skill-validator/.venv/bin/python -m src.cli ti-sync
+Environment="GITHUB_PAT_FILE=/home/craig/.secrets/github_pat"
+Environment="ANTHROPIC_API_KEY_FILE=/home/craig/.secrets/anthropic_key"
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

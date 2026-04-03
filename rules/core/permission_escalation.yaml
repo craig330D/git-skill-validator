@@ -1,0 +1,69 @@
+# Core rules — maintained manually
+# Category: permission_escalation
+
+rules:
+  - id: "CORE-PESC-001"
+    name: "Sudo invocation in scripts"
+    description: "Detects scripts that invoke sudo, especially with NOPASSWD or piped passwords"
+    severity: "high"
+    category: "permission_escalation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)echo\\s+['\"]?\\w+['\"]?\\s*\\|\\s*sudo\\s+-S"
+        - "(?i)sudo\\s+(-n|--non-interactive)\\s+(chmod|chown|rm|mv|cp|bash|sh)"
+        - "(?i)NOPASSWD.*ALL"
+      file_types: [".sh", ".py", ".yml", ".yaml", ".dockerfile"]
+
+  - id: "CORE-PESC-002"
+    name: "Dangerous chmod/chown permissions"
+    description: "Detects setting overly permissive file permissions (777, 666) or changing ownership to root"
+    severity: "high"
+    category: "permission_escalation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "chmod\\s+(777|666|a\\+rwx)\\s"
+        - "chmod\\s+-R\\s+(777|666|a\\+rwx)"
+        - "chown\\s+(-R\\s+)?root(:root)?\\s"
+      file_types: [".sh", ".py", ".yml", ".yaml", ".dockerfile"]
+
+  - id: "CORE-PESC-003"
+    name: "Setuid/setgid binary creation"
+    description: "Detects setting the setuid or setgid bit on executables for privilege escalation"
+    severity: "critical"
+    category: "permission_escalation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "chmod\\s+[u+]*s|chmod\\s+[46][0-7]{3}\\s"
+        - "(?i)os\\.chmod\\(.*stat\\.S_ISUID|stat\\.S_ISGID"
+        - "(?i)install\\s+-m\\s+[46][0-7]{3}"
+      file_types: [".sh", ".py", ".c", ".cpp", ".dockerfile"]
+
+  - id: "CORE-PESC-004"
+    name: "Container privilege escalation"
+    description: "Detects Docker/container configurations that grant excessive privileges"
+    severity: "critical"
+    category: "permission_escalation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)privileged:\\s*true"
+        - "(?i)--cap-add[= ]SYS_ADMIN|--cap-add[= ]ALL"
+        - "(?i)securityContext:.*privileged:\\s*true"
+        - "(?i)--pid[= ]host|--network[= ]host.*--privileged"
+      file_types: [".yaml", ".yml", ".dockerfile", ".json"]
+
+  - id: "CORE-PESC-005"
+    name: "Cron job injection"
+    description: "Detects programmatic modification of crontab or cron directories for persistence"
+    severity: "high"
+    category: "permission_escalation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)crontab\\s+-l.*\\|.*crontab\\s+-"
+        - "(?i)echo.*>>\\s*/etc/cron"
+        - "(?i)open\\(.*(/etc/cron|/var/spool/cron).*['\"]w['\"]"
+      file_types: [".sh", ".py", ".rb"]

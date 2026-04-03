@@ -1,0 +1,57 @@
+# Core rules — maintained manually
+# Category: obfuscation
+
+rules:
+  - id: "CORE-OBF-001"
+    name: "Base64-decoded code execution"
+    description: "Detects decoding base64 strings and immediately executing the result"
+    severity: "critical"
+    category: "obfuscation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)exec\\(.*base64\\.b64decode\\("
+        - "(?i)eval\\(.*atob\\("
+        - "(?i)exec\\(.*codecs\\.decode\\(.*rot.13"
+        - "(?i)eval\\(Buffer\\.from\\(.*base64.*\\)\\.toString\\(\\)\\)"
+      file_types: [".py", ".js", ".ts"]
+
+  - id: "CORE-OBF-002"
+    name: "Eval of constructed or encoded strings"
+    description: "Detects eval/exec called on dynamically built strings suggesting obfuscated payloads"
+    severity: "high"
+    category: "obfuscation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)eval\\(\\s*['\"][^'\"]{100,}['\"]\\s*\\)"
+        - "(?i)exec\\(\\s*''.join\\(|exec\\(\\s*chr\\("
+        - "(?i)eval\\(String\\.fromCharCode\\("
+        - "(?i)exec\\(compile\\(.*,\\s*['\"]<string>['\"]"
+      file_types: [".py", ".js", ".ts"]
+
+  - id: "CORE-OBF-003"
+    name: "Dynamic import of suspicious modules"
+    description: "Detects runtime importing of known-dangerous modules via __import__ or importlib"
+    severity: "high"
+    category: "obfuscation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)__import__\\(['\"](?:subprocess|ctypes|socket|http\\.client)['\"]\\)"
+        - "(?i)importlib\\.import_module\\(['\"](?:subprocess|ctypes|socket)['\"]\\)"
+        - "(?i)require\\([^)]*\\+[^)]*\\)|require\\(\\s*[a-zA-Z_]+\\s*\\)"
+      file_types: [".py", ".js", ".ts"]
+
+  - id: "CORE-OBF-004"
+    name: "Unicode homoglyph substitution"
+    description: "Detects use of visually similar Unicode characters to disguise identifiers or URLs"
+    severity: "medium"
+    category: "obfuscation"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "[\\x{0410}-\\x{044F}][a-zA-Z]|[a-zA-Z][\\x{0410}-\\x{044F}]"
+        - "[\\x{FF21}-\\x{FF3A}\\x{FF41}-\\x{FF5A}]{3,}"
+        - "(?i)(eval|exec|import|require).*[\\x{0400}-\\x{04FF}]"
+      file_types: [".py", ".js", ".ts", ".go", ".rb"]

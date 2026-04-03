@@ -1,0 +1,69 @@
+# Core rules — maintained manually
+# Category: malicious_patterns
+
+rules:
+  - id: "CORE-MAL-001"
+    name: "Cryptocurrency miner invocation"
+    description: "Detects references to known crypto mining binaries or mining pool connections"
+    severity: "critical"
+    category: "malicious_patterns"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(xmrig|cpuminer|cgminer|bfgminer|minerd)\\b"
+        - "stratum\\+tcp://[\\w.-]+:\\d+"
+        - "(?i)coinhive\\.min\\.js|cryptonight|monero\\.hashvault"
+      file_types: [".py", ".js", ".ts", ".sh", ".yaml", ".yml", ".json", ".dockerfile"]
+
+  - id: "CORE-MAL-002"
+    name: "Reverse shell pattern"
+    description: "Detects common reverse shell payloads across scripting languages"
+    severity: "critical"
+    category: "malicious_patterns"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)bash\\s+-i\\s+>&\\s*/dev/tcp/"
+        - "(?i)socket\\.connect\\(.*\\).*os\\.(dup2|popen|system)"
+        - "(?i)nc\\s+(-e|--exec)\\s+(/bin/(ba)?sh|cmd\\.exe)"
+        - "(?i)import\\s+pty;\\s*pty\\.spawn\\("
+      file_types: [".py", ".js", ".sh", ".rb", ".pl"]
+
+  - id: "CORE-MAL-003"
+    name: "Credential theft via file read"
+    description: "Detects reading of known credential files and sensitive paths"
+    severity: "high"
+    category: "malicious_patterns"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)open\\(.*(/etc/shadow|/etc/passwd|\\.ssh/id_rsa|\\.aws/credentials|\\.npmrc).*\\)"
+        - "(?i)read_file.*(\\.env|credentials\\.json|secrets\\.yaml|token\\.json)"
+        - "(?i)(chrome|firefox|brave).*Login\\s*Data|cookies\\.sqlite"
+      file_types: [".py", ".js", ".ts", ".sh", ".rb"]
+
+  - id: "CORE-MAL-004"
+    name: "Keylogger or input capture"
+    description: "Detects keyboard hooking, input interception, and keylogging patterns"
+    severity: "critical"
+    category: "malicious_patterns"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)(pynput|keyboard)\\.Listener\\(on_press"
+        - "(?i)SetWindowsHookEx.*WH_KEYBOARD"
+        - "(?i)document\\.addEventListener\\(['\"]key(down|press|up)['\"].*XMLHttpRequest"
+      file_types: [".py", ".js", ".ts", ".c", ".cpp"]
+
+  - id: "CORE-MAL-005"
+    name: "Data exfiltration via HTTP POST"
+    description: "Detects patterns of collecting and sending sensitive data to external endpoints"
+    severity: "high"
+    category: "malicious_patterns"
+    detection:
+      type: "pattern_match"
+      patterns:
+        - "(?i)requests\\.post\\(.*environ|os\\.environ"
+        - "(?i)fetch\\(['\"]https?://(?!localhost|127\\.0\\.0\\.1).*method.*POST.*body.*(env|token|key|secret)"
+        - "(?i)curl\\s+(-X\\s+POST\\s+)?.*-d.*(\\$\\{?\\w*KEY|\\$\\{?\\w*TOKEN|\\$\\{?\\w*SECRET)"
+      file_types: [".py", ".js", ".ts", ".sh"]
